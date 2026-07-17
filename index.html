@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Procurement Cost Intelligence — PPI Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#0b2545; --navy-2:#123a6b; --ink:#1b2430; --muted:#64748b; --line:#e3e8ef;
+    --bg:#f4f6f9; --card:#ffffff;
+    --gold:#b8863b; --gold-bg:#fbf3e6;
+    --green:#1f8a5f; --green-bg:#e8f6f0;
+    --red:#c0392b; --red-bg:#fbebe9;
+    --amber:#c98a1f; --amber-bg:#fdf3e0;
+    --gray:#64748b; --gray-bg:#eef1f5;
+    --shadow:0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);}
+  body{font-family:'Inter',sans-serif;color:var(--ink);min-height:100vh;padding:0 0 60px;}
+  a{color:var(--navy-2);}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  /* top bar */
+  .topbar{background:var(--navy);color:#fff;padding:22px 28px;}
+  .topbar-inner{max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;
+    align-items:flex-start;gap:20px;flex-wrap:wrap;}
+  .brand-eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:#9fc0e8;margin:0 0 6px;}
+  .brand-title{font-size:22px;font-weight:800;margin:0 0 4px;letter-spacing:-0.01em;}
+  .brand-sub{font-size:13px;color:#c3d3e8;margin:0;max-width:600px;line-height:1.45;}
+  .top-actions{text-align:right;}
+  .status-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-size:12px;
+    font-family:'IBM Plex Mono',monospace;color:#eaf1fb;}
+  .dot{width:7px;height:7px;border-radius:50%;background:#9fb3bd;flex:none;}
+  .dot.live{background:#3ddc97;box-shadow:0 0 8px #3ddc97;}
+  .dot.cached{background:var(--gold);box-shadow:0 0 8px var(--gold);}
+  .dot.pending{background:#63b3ff;animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .status-time{color:#9fb3c8;font-size:10.5px;margin-top:6px;}
+  .btn-row{display:flex;gap:8px;margin-top:9px;justify-content:flex-end;flex-wrap:wrap;}
+  .btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);color:#eaf1fb;
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.03em;
+    padding:6px 12px;border-radius:6px;cursor:pointer;transition:all .15s ease;}
+  .btn:hover{background:rgba(255,255,255,.14);}
+  .btn:focus-visible{outline:2px solid #63b3ff;outline-offset:2px;}
+  .btn-light{background:var(--navy-2);border:1px solid var(--navy-2);color:#fff;}
+  .btn-light:hover{background:#164a86;}
+
+  .key-form{display:none;max-width:1180px;margin:14px auto 0;background:rgba(255,255,255,.06);
+    border:1px dashed rgba(255,255,255,.3);border-radius:12px;padding:16px;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .key-form.show{display:flex;}
+  .key-form .hint{width:100%;font-size:11.5px;color:#c3d3e8;line-height:1.5;margin-bottom:4px;}
+  .key-form .field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:200px;}
+  .key-form label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:#9fc0e8;text-transform:uppercase;letter-spacing:.06em;}
+  .key-form input{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:8px 10px;border-radius:8px;outline:none;}
+
+  /* tabs */
+  .tabbar{max-width:1180px;margin:0 auto;padding:0 28px;display:flex;gap:4px;border-bottom:1px solid var(--line);
+    background:var(--bg);position:sticky;top:0;z-index:5;}
+  .tab{padding:14px 18px;font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;
+    border-bottom:2.5px solid transparent;user-select:none;}
+  .tab.active{color:var(--navy);border-bottom-color:var(--gold);}
+  .tab:hover:not(.active){color:var(--ink);}
+
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 28px 0;}
+  .tabpanel{display:none;}
+  .tabpanel.active{display:block;}
+
+  .msg-banner{display:none;font-size:12.5px;font-family:'IBM Plex Mono',monospace;
+    background:var(--gold-bg);border:1px solid #e6c98a;color:#8a611e;
+    padding:10px 14px;border-radius:8px;margin-bottom:18px;line-height:1.5;}
+  .msg-banner.show{display:block;}
+  .msg-banner.info{background:#eaf2fb;border-color:#b9d4f2;color:var(--navy-2);}
+
+  /* overview */
+  .overview-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .section-title{font-size:16px;font-weight:700;margin:0 0 4px;}
+  .section-sub{font-size:12.5px;color:var(--muted);margin:0;max-width:640px;line-height:1.5;}
+  .kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+  @media (max-width:760px){.kpi-strip{grid-template-columns:repeat(2,1fr);}}
+  .kpi-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);}
+  .kpi-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:6px;}
+  .kpi-value{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:700;}
+
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px;margin-bottom:10px;}
+  .ppi-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow);
+    cursor:pointer;transition:transform .12s ease, box-shadow .12s ease;display:flex;flex-direction:column;gap:8px;}
+  .ppi-card:hover{transform:translateY(-2px);box-shadow:0 4px 10px rgba(16,24,40,.08), 0 16px 30px rgba(16,24,40,.08);}
+  .ppi-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .ppi-cat{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--navy-2);margin:0 0 3px;}
+  .ppi-name{font-size:13px;font-weight:600;line-height:1.3;margin:0;color:var(--ink);}
+  .signal-badge{font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:700;letter-spacing:.03em;
+    padding:3px 8px;border-radius:99px;white-space:nowrap;}
+  .signal-rising-fast{background:var(--red-bg);color:var(--red);}
+  .signal-rising{background:var(--amber-bg);color:var(--amber);}
+  .signal-stable{background:var(--gray-bg);color:var(--gray);}
+  .signal-falling{background:var(--green-bg);color:var(--green);}
+  .ppi-value{font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:700;}
+  .ppi-asof{font-size:11px;color:var(--muted);}
+  .ppi-metrics{display:flex;gap:14px;margin-top:2px;}
+  .ppi-metric{font-size:11.5px;}
+  .ppi-metric .lbl{color:var(--muted);margin-right:4px;}
+  svg.mini-spark{width:100%;height:34px;}
+  .up{color:var(--red);} .down{color:var(--green);} .flat{color:var(--muted);}
+  /* Note: for procurement cost-tracking, rising cost = risk (red), falling = favorable (green) —
+     intentionally inverted from a typical "stock market green-up" convention. */
+
+  .card-note{font-size:11px;color:var(--muted);font-style:italic;}
+
+  /* detail view */
+  .selector-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;align-items:center;}
+  select#ppiSelect{
+    flex:1;min-width:280px;background:var(--card);border:1px solid var(--line);
+    color:var(--ink);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:11px 14px;
+    border-radius:10px;outline:none;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%230b2545'><path d='M5 7l5 6 5-6z'/></svg>");
+    background-repeat:no-repeat;background-position:right 12px center;background-size:16px;
+    box-shadow:var(--shadow);
+  }
+  select#ppiSelect:focus{border-color:var(--navy-2);}
+  .detail-btns{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn-outline{background:#fff;border:1px solid var(--line);color:var(--navy);
+    font-family:'IBM Plex Mono',monospace;font-size:11.5px;padding:9px 14px;border-radius:8px;cursor:pointer;}
+  .btn-outline:hover{border-color:var(--navy-2);color:var(--navy-2);}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:var(--shadow);}
+  .empty-state{text-align:center;padding:56px 20px;color:var(--muted);font-size:14px;}
+
+  .source-tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:10px;
+    padding:3px 8px;border-radius:99px;margin-left:8px;vertical-align:middle;letter-spacing:.03em;}
+  .source-tag.official{background:var(--green-bg);color:var(--green);border:1px solid #bfe6d5;}
+  .source-tag.local{background:var(--gold-bg);color:var(--gold);border:1px solid #ecd7ae;}
+
+  .head-row{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;
+    margin-bottom:20px;padding-bottom:18px;border-bottom:1px solid var(--line);}
+  .head-cat{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--navy-2);margin:0 0 4px;}
+  .head-name{font-size:19px;font-weight:700;margin:0 0 6px;line-height:1.3;color:var(--ink);}
+  .head-id{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+  .head-latest{text-align:right;}
+  .latest-value{font-family:'IBM Plex Mono',monospace;font-size:36px;font-weight:700;color:var(--navy);}
+  .latest-asof{font-size:11.5px;color:var(--muted);}
+  .signal-line{margin-top:6px;}
+
+  .metrics-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:8px;}
+  @media (max-width:640px){.metrics-row{grid-template-columns:repeat(2,1fr);}}
+  .metric{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:13px 10px;text-align:center;}
+  .metric-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+  .metric-value{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:700;}
+  .metric-detail{font-size:10.5px;color:var(--muted);margin-top:4px;}
+  .calc-note{font-size:11px;color:var(--muted);margin:6px 0 20px;text-align:right;}
+
+  .chart-block{margin-bottom:22px;}
+  .chart-head{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;
+    font-size:11px;color:var(--muted);margin-bottom:10px;}
+  svg.chart{width:100%;height:190px;overflow:visible;}
+
+  .stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  @media (max-width:640px){.stats-grid{grid-template-columns:1fr 1fr;}}
+  .stat-box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:13px;}
+  .stat-box .label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;}
+  .stat-box .value{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:700;}
+  .stat-box .sub{font-size:10.5px;color:var(--muted);margin-top:3px;}
+  .diag{margin-top:12px;font-size:10.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;line-height:1.6;}
+  .diag b{color:var(--ink);}
+
+  /* compare */
+  .compare-check{display:flex;align-items:center;gap:8px;background:var(--bg);
+    border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:12.5px;cursor:pointer;}
+  .compare-check input{accent-color:var(--navy-2);}
+  .compare-check.disabled{opacity:.4;cursor:not-allowed;}
+  .compare-legend{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;font-family:'IBM Plex Mono',monospace;font-size:11.5px;}
+  .compare-legend .item{display:flex;align-items:center;gap:6px;}
+  .compare-legend .swatch{width:10px;height:10px;border-radius:2px;}
+  table.compare-table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:14px;}
+  table.compare-table th, table.compare-table td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);}
+  table.compare-table th:first-child, table.compare-table td:first-child{text-align:left;}
+  table.compare-table th{font-family:'IBM Plex Mono',monospace;font-size:10.5px;text-transform:uppercase;
+    letter-spacing:.04em;color:var(--muted);font-weight:600;}
+
+  /* analysis: heatmap + correlation matrix */
+  .heatmap-wrap{overflow-x:auto;}
+  table.heatmap{border-collapse:collapse;font-size:11px;font-family:'IBM Plex Mono',monospace;white-space:nowrap;}
+  table.heatmap th, table.heatmap td{padding:7px 9px;text-align:center;border:1px solid #fff;}
+  table.heatmap th{background:var(--bg);color:var(--muted);font-weight:600;font-size:10px;}
+  table.heatmap td.rowhead{text-align:left;background:var(--card);color:var(--ink);font-weight:600;
+    position:sticky;left:0;font-family:'Inter',sans-serif;font-size:12px;}
+  .corr-wrap{overflow-x:auto;margin-top:8px;}
+  table.corrmatrix{border-collapse:collapse;font-size:11px;font-family:'IBM Plex Mono',monospace;}
+  table.corrmatrix th, table.corrmatrix td{padding:8px 10px;text-align:center;border:1px solid #fff;min-width:52px;}
+  table.corrmatrix th{background:var(--bg);color:var(--muted);font-weight:600;font-size:10px;}
+
+  .momentum-badge{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;padding:3px 8px;
+    border-radius:99px;white-space:nowrap;}
+  .momentum-accel{background:var(--red-bg);color:var(--red);}
+  .momentum-decel{background:var(--green-bg);color:var(--green);}
+  .momentum-steady{background:var(--gray-bg);color:var(--gray);}
+
+  .percentile-bar{position:relative;height:8px;background:var(--line);border-radius:99px;margin-top:8px;}
+  .percentile-fill{position:absolute;top:0;left:0;height:100%;border-radius:99px;background:var(--navy-2);}
+  .percentile-marker{position:absolute;top:-4px;width:2px;height:16px;background:var(--gold);}
+
+  .hist-bars{display:flex;align-items:flex-end;gap:3px;height:60px;}
+  .hist-bar{flex:1;border-radius:2px 2px 0 0;min-height:2px;}
+
+  /* basket builder */
+  .basket-row{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);
+    border-radius:8px;padding:9px 12px;margin-bottom:8px;}
+  .basket-row label{flex:1;font-size:12.5px;display:flex;align-items:center;gap:8px;}
+  .basket-row input[type="number"]{width:70px;background:#fff;border:1px solid var(--line);border-radius:6px;
+    padding:5px 8px;font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:right;}
+  .basket-total{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--muted);margin:8px 0 16px;}
+
+  @media print{
+    .topbar .btn-row, .key-form, .tabbar, .footer, .detail-btns, #exportOverviewBtn, #refreshAllBtn, #liveToggleBtn, #keyToggleBtn { display:none !important; }
+    body{background:#fff;}
+    .ppi-card:hover{transform:none;}
+  }
+
+  .footer{max-width:1180px;margin:26px auto 0;padding:16px 28px 0;border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:11.5px;
+    color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <p class="brand-eyebrow">Sourcing &amp; Procurement Intelligence</p>
+      <h1 class="brand-title">Producer Price Index — Cost Monitor</h1>
+      <p class="brand-sub">Live BLS Producer Price Index tracking across 9 sourcing categories, with month-over-month cost signals built for supplier negotiation and should-cost timing decisions.</p>
+    </div>
+    <div class="top-actions">
+      <span class="status-pill"><span class="dot pending" id="statusDot"></span><span id="statusText">Idle</span></span>
+      <div class="status-time" id="statusTime">&nbsp;</div>
+      <div class="btn-row">
+        <button class="btn" id="refreshAllBtn" type="button">↻ Refresh All</button>
+        <button class="btn" id="liveToggleBtn" type="button">▶ Live: Off</button>
+        <button class="btn" id="keyToggleBtn" type="button">⚙ API Key</button>
+      </div>
+    </div>
+  </div>
+  <div class="key-form" id="keyForm">
+    <div class="hint">
+      BLS's API works without a key, but unregistered access shares a 25-requests/day cap per IP address across everyone using the same free proxy. A
+      <a href="https://data.bls.gov/registrationEngine/" target="_blank" rel="noopener" style="color:#bcd8f7;">free registration key</a> raises that to 500/day, tied to you. Stored only in your browser, never shared.
+    </div>
+    <div class="field"><label>BLS registration key (optional)</label><input type="text" id="blsKeyInput" placeholder="paste your free key here"></div>
+    <button class="btn btn-light" id="saveKeyBtn" type="button">Save key</button>
+  </div>
+</div>
+
+<div class="tabbar">
+  <div class="tab active" data-tab="overview">Overview</div>
+  <div class="tab" data-tab="detail">Series Detail</div>
+  <div class="tab" data-tab="compare">Compare</div>
+  <div class="tab" data-tab="analysis">Analysis</div>
+  <div class="tab" data-tab="basket">Basket Builder</div>
+</div>
+
+<div class="wrap">
+  <div id="msgBanner" class="msg-banner"></div>
+
+  <!-- OVERVIEW -->
+  <div class="tabpanel active" id="tab-overview">
+    <div class="overview-head">
+      <div>
+        <p class="section-title">Portfolio Overview</p>
+        <p class="section-sub">All 9 tracked categories at a glance. Click any card to drill into full detail. Signal badges flag month-over-month cost pressure for sourcing timing — not a forecast.</p>
+      </div>
+      <button class="btn-outline" id="exportOverviewBtn" type="button">⤓ Export Summary CSV</button>
+      <button class="btn-outline" id="printSummaryBtn" type="button">🖨 Print Summary</button>
+    </div>
+    <div class="kpi-strip" id="kpiStrip"></div>
+    <div class="cards-grid" id="overviewGrid"></div>
+  </div>
+
+  <!-- DETAIL -->
+  <div class="tabpanel" id="tab-detail">
+    <div class="selector-row">
+      <select id="ppiSelect"></select>
+      <div class="detail-btns">
+        <button class="btn-outline" id="refreshBtn" type="button">↻ Refresh</button>
+        <button class="btn-outline" id="exportBtn" type="button">⤓ Export CSV</button>
+      </div>
+    </div>
+    <div class="panel" id="mainPanel">
+      <div class="empty-state">Select a PPI series above to load its data.</div>
+    </div>
+  </div>
+
+  <!-- COMPARE -->
+  <div class="tabpanel" id="tab-compare">
+    <div class="panel" id="comparePanel">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div>
+          <p class="section-title">Compare PPI Series</p>
+          <p class="section-sub">Pick 2–4 categories to compare trend and change side by side. Lines are rebased to 100 at the start of the shared window, since raw index levels use different base periods and aren't directly comparable.</p>
+        </div>
+        <button class="btn-outline" id="compareBtn" type="button">Compare Selected</button>
+      </div>
+      <div id="compareChecks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-bottom:16px;"></div>
+      <div id="compareResults"></div>
+    </div>
+  </div>
+
+  <!-- ANALYSIS -->
+  <div class="tabpanel" id="tab-analysis">
+    <div class="panel" style="margin-bottom:18px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div>
+          <p class="section-title">Momentum &amp; Historical Positioning</p>
+          <p class="section-sub">Is cost pressure accelerating or cooling, and how stretched is the current price versus its own trailing 4-year range? Both are directional read-outs to support negotiation timing, not predictions.</p>
+        </div>
+        <button class="btn-outline" id="refreshAnalysisBtn" type="button">↻ Refresh Analysis</button>
+      </div>
+      <div id="momentumTableWrap"><div class="empty-state">Loading…</div></div>
+    </div>
+
+    <div class="panel" style="margin-bottom:18px;">
+      <p class="section-title">Month-over-Month Change Heatmap</p>
+      <p class="section-sub">Trailing 12 months, all 9 categories. Red = rising cost, green = falling cost — scan rows for persistent pressure, scan columns for portfolio-wide shocks in a given month.</p>
+      <div class="heatmap-wrap" id="heatmapWrap" style="margin-top:14px;"></div>
+    </div>
+
+    <div class="panel">
+      <p class="section-title">Cross-Category Correlation</p>
+      <p class="section-sub">Pearson correlation of monthly % changes over the trailing 12 months. High positive correlation between two categories suggests they move together (useful for bundling risk or hedging thinking); values near zero suggest independent cost drivers.</p>
+      <div class="corr-wrap" id="corrMatrixWrap" style="margin-top:14px;"></div>
+    </div>
+  </div>
+
+  <!-- BASKET BUILDER -->
+  <div class="tabpanel" id="tab-basket">
+    <div class="panel">
+      <p class="section-title">Custom Basket / Blended Index</p>
+      <p class="section-sub">Weight the categories that actually make up your spend or BOM to build one blended cost index — closer to a real should-cost signal than watching 9 separate lines. Weights are normalized automatically to sum to 100%.</p>
+      <div id="basketRows" style="margin-top:16px;"></div>
+      <div class="basket-total" id="basketTotal"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <button class="btn-outline" id="computeBasketBtn" type="button">Compute Blended Index</button>
+        <input type="text" id="basketNameInput" placeholder="Name this basket (optional)" style="flex:1;min-width:200px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:12.5px;">
+        <button class="btn-outline" id="saveBasketBtn" type="button">💾 Save Basket</button>
+      </div>
+      <div id="savedBasketsWrap" style="margin:6px 0 4px;"></div>
+      <div id="basketResults" style="margin-top:16px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <span>Data: <a href="https://www.bls.gov/ppi/" target="_blank" rel="noopener">U.S. Bureau of Labor Statistics, PPI program</a>, via FRED series references</span>
+  <span id="footerUpdated">—</span>
+</div>
+
+<script>
+(function(){
+  const SERIES = [
+    {id:"WPU118201",           category:"Process Automation",            name:"Industrial Process Control Instruments"},
+    {id:"PCU332410332410",     category:"Industrial Boilers",            name:"Power Boiler and Heat Exchanger Manufacturing"},
+    {id:"PCU3329913329911",   category:"Bearings",                      name:"Ball and Roller Bearing Mfg: Ball Bearings, Complete, Unmounted"},
+    {id:"WPU15710802",         category:"Personal Protective Equipment", name:"Personal Safety Equipment and Clothing"},
+    {id:"PCU333924333924",     category:"Industrial Forklifts",          name:"Industrial Truck, Trailer, and Stacker Manufacturing"},
+    {id:"WPU551",              category:"Maintenance Services",          name:"Commercial and Industrial Machinery and Equipment Repair and Maintenance"},
+    {id:"PCU3339933339931",   category:"Case Packers",                  name:"Packaging Machinery Mfg: Packing, Packaging, and Bottling Machinery, Excl. Parts"},
+    {id:"PCU333914333914114", category:"Industrial Pumps",              name:"Measuring, Dispensing, and Other Pumping Equipment Mfg: Industrial Pumps"},
+    {id:"PCU33361133361105", category:"Industrial Turbines",           name:"Turbine and Turbine Generator Set Units Manufacturing"}
+  ];
+
+  const PROXIES = [
+    {name:"corsproxy.io",   build:(u)=>"https://corsproxy.io/?url="+encodeURIComponent(u)},
+    {name:"thingproxy",     build:(u)=>"https://thingproxy.freeboard.io/fetch/"+u},
+    {name:"allorigins.win", build:(u)=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u)},
+    {name:"codetabs.com",   build:(u)=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u)},
+    {name:"corsproxy.org",  build:(u)=>"https://corsproxy.org/?"+encodeURIComponent(u)},
+    {name:"cors.eu.org",    build:(u)=>"https://cors.eu.org/"+u}
+  ];
+  const BLS_V1 = "https://api.bls.gov/publicAPI/v1/timeseries/data/";
+  const BLS_V2 = "https://api.bls.gov/publicAPI/v2/timeseries/data/";
+  const TRAILING_MONTHS = 48;
+  const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes — keeps repeat use fast & reliable without hammering proxies
+
+  const el = (id) => document.getElementById(id);
+  let blsKey = "";
+  let currentPoints = null, currentMeta = null, currentCatalog = null;
+  let allOptions = [];
+  const cache = {}; // id -> {result, fetchedAt}
+
+  function setStatus(kind, text){
+    el("statusDot").className = "dot " + kind;
+    el("statusText").textContent = text;
+    el("statusTime").textContent = "Checked " + new Date().toLocaleTimeString();
+  }
+  function showBanner(t, isInfo){
+    const b = el("msgBanner");
+    b.textContent = t;
+    b.className = "msg-banner show" + (isInfo ? " info" : "");
+  }
+  function hideBanner(){ el("msgBanner").classList.remove("show"); }
+  function trace(t){ /* kept for parity with detail diagnostics */ el._lastTrace = t; }
+
+  function parsePoints(dataArr){
+    return dataArr
+      .filter(d => /^M(0[1-9]|1[0-2])$/.test(d.period))
+      .map(d => ({
+        year:+d.year, period:d.period, month:+d.period.slice(1), periodName:d.periodName,
+        value:parseFloat(d.value),
+        calc: d.calculations ? {
+          net: d.calculations.net_changes || {},
+          pct: d.calculations.pct_changes || d.calculations.percent_changes || {}
+        } : null
+      }))
+      .filter(d => !isNaN(d.value))
+      .sort((a,b) => (a.year*12+a.month) - (b.year*12+b.month));
+  }
+
+  function monthsBack(points, n){
+    if (!points.length) return null;
+    const latest = points[points.length-1];
+    const targetIdx = latest.year*12 + latest.month - n;
+    for (let i=points.length-1;i>=0;i--){
+      if (points[i].year*12+points[i].month === targetIdx) return points[i];
+    }
+    return null;
+  }
+  function pct(curr, prev){ return prev ? ((curr-prev)/prev)*100 : null; }
+  function monthLabel(p){ return p.periodName.slice(0,3)+" "+p.year; }
+
+  async function tryDirectFetch(id, startYear, endYear){
+    try{
+      const keyParam = blsKey ? `&registrationkey=${encodeURIComponent(blsKey)}` : "";
+      const url = `${BLS_V1}${id}?startyear=${startYear}&endyear=${endYear}${keyParam}&_=${Date.now()}`;
+      const resp = await fetch(url, {signal: AbortSignal.timeout(5000)});
+      if (!resp.ok) return null;
+      const json = await resp.json();
+      const series = json && json.Results && json.Results.series && json.Results.series[0];
+      if (!series || !series.data || !series.data.length) return null;
+      return parsePoints(series.data);
+    } catch(e){ return null; }
+  }
+
+  async function tryOfficialCalcFetch(id, startYear, endYear){
+    const body = { seriesid:[id], startyear:String(startYear), endyear:String(endYear), calculations:true, catalog:true };
+    if (blsKey) body.registrationkey = blsKey;
+    for (const proxy of PROXIES){
+      try{
+        const resp = await fetch(proxy.build(BLS_V2), {
+          method:"POST", headers:{"Content-Type":"application/json"},
+          body: JSON.stringify(body), signal: AbortSignal.timeout(10000)
+        });
+        if (!resp.ok) continue;
+        const json = await resp.json();
+        const series = json && json.Results && json.Results.series && json.Results.series[0];
+        if (!series || !series.data || !series.data.length) continue;
+        const points = parsePoints(series.data);
+        if (points.length >= 2){
+          const catalog = series.catalog ? {
+            basePeriod: series.catalog.base_period || null,
+            seasonality: series.catalog.seasonality || null
+          } : null;
+          return {points, catalog, via:proxy.name};
+        }
+      } catch(e){ /* try next */ }
+    }
+    return null;
+  }
+
+  async function tryFallbackFetch(id, startYear, endYear){
+    const keyParam = blsKey ? `&registrationkey=${encodeURIComponent(blsKey)}` : "";
+    const url = `${BLS_V1}${id}?startyear=${startYear}&endyear=${endYear}${keyParam}&_=${Date.now()}`;
+    for (const proxy of PROXIES){
+      try{
+        const resp = await fetch(proxy.build(url), {signal: AbortSignal.timeout(9000)});
+        if (!resp.ok) continue;
+        const json = await resp.json();
+        const series = json && json.Results && json.Results.series && json.Results.series[0];
+        if (!series || !series.data || !series.data.length) continue;
+        const points = parsePoints(series.data);
+        if (points.length >= 2) return {points, via:proxy.name};
+      } catch(e){ /* try next */ }
+    }
+    return null;
+  }
+
+  async function fetchSeriesRaw(id){
+    const endYear = new Date().getFullYear();
+    const startYear = endYear - 6;
+    const trim = (pts) => pts.length > TRAILING_MONTHS ? pts.slice(-TRAILING_MONTHS) : pts;
+
+    const direct = await tryDirectFetch(id, startYear, endYear);
+    if (direct) return {points:trim(direct), official:false, catalog:null, route:"direct"};
+
+    const raw = await tryFallbackFetch(id, startYear, endYear);
+    if (!raw) return null;
+
+    const official = await tryOfficialCalcFetch(id, startYear, endYear);
+    if (official) return {points:trim(official.points), official:true, catalog:official.catalog, route:official.via+" (official calc)"};
+
+    return {points:trim(raw.points), official:false, catalog:null, route:raw.via};
+  }
+
+  // Session cache wrapper: repeat views of the same series (switching tabs,
+  // reselecting from the dropdown, re-opening compare) reuse the last good
+  // result for 10 minutes instead of re-hitting the proxy chain every time —
+  // this is what makes the tool feel instant and reliable on repeat use.
+  async function fetchSeries(id, forceRefresh){
+    const hit = cache[id];
+    if (!forceRefresh && hit && (Date.now() - hit.fetchedAt) < CACHE_TTL_MS){
+      return hit.result;
+    }
+    const result = await fetchSeriesRaw(id);
+    if (result) cache[id] = {result, fetchedAt: Date.now()};
+    return result;
+  }
+
+  function stdev(arr){
+    if (arr.length < 2) return null;
+    const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+    const variance = arr.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(arr.length-1);
+    return Math.sqrt(variance);
+  }
+
+  // --- Procurement cost-pressure signal, based on 1-month change ---
+  // Directional heads-up only, not a forecast — thresholds are a simple,
+  // transparent heuristic so an analyst can sanity-check them at a glance.
+  function costSignal(oneM){
+    if (oneM == null) return {label:"No Data", cls:"signal-stable"};
+    if (oneM >= 2)    return {label:"Rising Fast", cls:"signal-rising-fast"};
+    if (oneM >= 0.5)  return {label:"Rising", cls:"signal-rising"};
+    if (oneM <= -2)   return {label:"Falling Fast", cls:"signal-falling"};
+    if (oneM <= -0.5) return {label:"Falling", cls:"signal-falling"};
+    return {label:"Stable", cls:"signal-stable"};
+  }
+
+  function miniSparkline(points){
+    const trend = points.slice(-24);
+    if (trend.length < 2) return "";
+    const W=240,H=34,padY=3;
+    const vals = trend.map(p=>p.value);
+    const lo=Math.min(...vals), hi=Math.max(...vals), span=(hi-lo)||1;
+    const stepX = W/(trend.length-1);
+    const coords = trend.map((p,i)=>[i*stepX, H-padY-((p.value-lo)/span)*(H-padY*2)]);
+    const path = coords.map((c,i)=>(i===0?"M":"L")+c[0].toFixed(1)+" "+c[1].toFixed(1)).join(" ");
+    const up = trend[trend.length-1].value >= trend[0].value;
+    return `<svg class="mini-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <path d="${path}" fill="none" stroke="${up?'#c0392b':'#1f8a5f'}" stroke-width="2"/>
+    </svg>`;
+  }
+
+  // ============== TABS ==============
+  let analysisLoaded = false;
+  document.querySelectorAll(".tab").forEach(tabEl => {
+    tabEl.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+      document.querySelectorAll(".tabpanel").forEach(p=>p.classList.remove("active"));
+      tabEl.classList.add("active");
+      el("tab-"+tabEl.getAttribute("data-tab")).classList.add("active");
+      const which = tabEl.getAttribute("data-tab");
+      if (which === "analysis" && !analysisLoaded){ analysisLoaded = true; loadAnalysis(); }
+      if (which === "basket"){ renderBasketRows(); loadSavedBaskets(); }
+    });
+  });
+  function goToDetail(idx){
+    document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+    document.querySelectorAll(".tabpanel").forEach(p=>p.classList.remove("active"));
+    document.querySelector('.tab[data-tab="detail"]').classList.add("active");
+    el("tab-detail").classList.add("active");
+    el("ppiSelect").value = idx;
+    loadSeries(SERIES[idx]);
+  }
+
+  // ============== OVERVIEW ==============
+  async function loadOverview(forceRefresh){
+    setStatus("pending","Loading overview…"); hideBanner();
+    el("overviewGrid").innerHTML = SERIES.map(s => `<div class="ppi-card"><div class="card-note">Loading ${s.category}…</div></div>`).join("");
+    const results = await Promise.allSettled(SERIES.map(s => fetchSeries(s.id, forceRefresh)));
+    const rows = SERIES.map((s,i) => ({meta:s, data: results[i].status==="fulfilled" ? results[i].value : null}));
+    const okCount = rows.filter(r=>r.data).length;
+
+    if (okCount === SERIES.length) setStatus("live", "Live · all "+SERIES.length+" series");
+    else if (okCount > 0){ setStatus("cached", `Live · ${okCount}/${SERIES.length} loaded`); showBanner(`${SERIES.length-okCount} series didn't come back this time — their cards show "no data" below. Try Refresh All again in a moment.`); }
+    else { setStatus("cached","Unreachable"); showBanner("Couldn't reach the BLS API for any series right now. Click Refresh All to try again, or check your API key under ⚙."); }
+
+    // KPI strip
+    const withData = rows.filter(r=>r.data);
+    const oneMs = withData.map(r => {
+      const pts = r.data.points, latest = pts[pts.length-1], m1 = monthsBack(pts,1);
+      return m1 ? pct(latest.value, m1.value) : null;
+    }).filter(v=>v!=null);
+    const rising = oneMs.filter(v=>v>0.5).length, falling = oneMs.filter(v=>v<-0.5).length;
+    const avgM = oneMs.length ? (oneMs.reduce((a,b)=>a+b,0)/oneMs.length) : null;
+    el("kpiStrip").innerHTML = `
+      <div class="kpi-card"><div class="kpi-label">Categories Tracked</div><div class="kpi-value">${SERIES.length}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Rising Cost Pressure</div><div class="kpi-value" style="color:var(--red)">${rising}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Falling / Favorable</div><div class="kpi-value" style="color:var(--green)">${falling}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Avg 1‑Month Change</div><div class="kpi-value">${avgM!=null ? (avgM>=0?"+":"")+avgM.toFixed(2)+"%" : "—"}</div></div>
+    `;
+
+    el("overviewGrid").innerHTML = rows.map((r,i) => {
+      if (!r.data) return `<div class="ppi-card">
+        <p class="ppi-cat">${r.meta.category}</p>
+        <p class="ppi-name">${r.meta.name}</p>
+        <div class="card-note">No data available right now — try Refresh All.</div>
+      </div>`;
+      const pts = r.data.points, latest = pts[pts.length-1];
+      const m1 = monthsBack(pts,1), m12 = monthsBack(pts,12);
+      const officialPct = (latest.calc && latest.calc.pct) || {};
+      const oneM = officialPct["1"]!=null ? parseFloat(officialPct["1"]) : (m1?pct(latest.value,m1.value):null);
+      const oneY = officialPct["12"]!=null ? parseFloat(officialPct["12"]) : (m12?pct(latest.value,m12.value):null);
+      const sig = costSignal(oneM);
+      const fmt = (v)=> v==null?"—":`${v>=0?"+":""}${v.toFixed(2)}%`;
+      const cls = (v)=> v==null?"flat":v>0.05?"up":v<-0.05?"down":"flat";
+      return `<div class="ppi-card" data-idx="${i}">
+        <div class="ppi-card-head">
+          <div><p class="ppi-cat">${r.meta.category}</p><p class="ppi-name">${r.meta.name}</p></div>
+          <span class="signal-badge ${sig.cls}">${sig.label}</span>
+        </div>
+        <div class="ppi-value">${latest.value.toFixed(2)}</div>
+        <div class="ppi-asof">as of ${monthLabel(latest)}</div>
+        ${miniSparkline(pts)}
+        <div class="ppi-metrics">
+          <div class="ppi-metric"><span class="lbl">1M</span><span class="${cls(oneM)}">${fmt(oneM)}</span></div>
+          <div class="ppi-metric"><span class="lbl">1Y</span><span class="${cls(oneY)}">${fmt(oneY)}</span></div>
+        </div>
+      </div>`;
+    }).join("");
+    el("overviewGrid").querySelectorAll(".ppi-card[data-idx]").forEach(cardEl => {
+      cardEl.addEventListener("click", () => goToDetail(parseInt(cardEl.getAttribute("data-idx"))));
+    });
+
+    el("footerUpdated").textContent = "Overview last loaded — " + new Date().toLocaleString();
+  }
+
+  el("exportOverviewBtn").addEventListener("click", () => {
+    const lines = ["Category,Series Name,Series ID,Latest Value,As Of,1-Month %,3-Month %,6-Month %,1-Year %,Signal"];
+    SERIES.forEach(s => {
+      const c = cache[s.id];
+      if (!c || !c.result){ lines.push(`"${s.category}","${s.name}",${s.id},,,,,,,`); return; }
+      const pts = c.result.points, latest = pts[pts.length-1];
+      const m1=monthsBack(pts,1), m3=monthsBack(pts,3), m6=monthsBack(pts,6), m12=monthsBack(pts,12);
+      const c1=m1?pct(latest.value,m1.value):null, c3=m3?pct(latest.value,m3.value):null,
+            c6=m6?pct(latest.value,m6.value):null, c12=m12?pct(latest.value,m12.value):null;
+      const sig = costSignal(c1);
+      lines.push([`"${s.category}"`,`"${s.name}"`,s.id,latest.value.toFixed(3),monthLabel(latest),
+        c1!=null?c1.toFixed(2):"", c3!=null?c3.toFixed(2):"", c6!=null?c6.toFixed(2):"", c12!=null?c12.toFixed(2):"",
+        sig.label].join(","));
+    });
+    const blob = new Blob([lines.join(String.fromCharCode(13,10))], {type:"text/csv"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ppi-portfolio-summary-" + new Date().toISOString().slice(0,10) + ".csv";
+    a.click();
+  });
+
+  el("refreshAllBtn").addEventListener("click", () => loadOverview(true));
+  el("printSummaryBtn").addEventListener("click", () => window.print());
+
+  // ============== DETAIL ==============
+  function metricBlock(label, changeVal, fromP, toP){
+    const box = document.createElement("div");
+    box.className = "metric";
+    if (changeVal === null || changeVal === undefined || isNaN(changeVal)){
+      box.innerHTML = `<div class="metric-label">${label}</div><div class="metric-value flat">—</div>
+        <div class="metric-detail">Not enough history</div>`;
+      return box;
+    }
+    const dir = changeVal > 0.005 ? "up" : changeVal < -0.005 ? "down" : "flat";
+    const arrow = dir==="up"?"▲":dir==="down"?"▼":"▬";
+    box.innerHTML = `<div class="metric-label">${label}</div>
+      <div class="metric-value ${dir}">${arrow} ${changeVal>=0?"+":""}${changeVal.toFixed(2)}%</div>
+      <div class="metric-detail">${fromP && toP ? (monthLabel(fromP)+" → "+monthLabel(toP)) : ""}</div>`;
+    return box;
+  }
+
+  function renderChart(points){
+    const trend = points.slice(-48);
+    el("chartRange").textContent = trend.length ? (monthLabel(trend[0])+" – "+monthLabel(trend[trend.length-1])) : "—";
+    const svg = el("trendChart");
+    svg.innerHTML = "";
+    if (trend.length < 2) return;
+    const W=800,H=180,padY=18;
+    const vals = trend.map(p=>p.value);
+    const lo=Math.min(...vals), hi=Math.max(...vals), span=(hi-lo)||1;
+    const stepX = W/(trend.length-1);
+    const coords = trend.map((p,i)=>[i*stepX, H-padY-((p.value-lo)/span)*(H-padY*2)]);
+    const linePath = coords.map((c,i)=>(i===0?"M":"L")+c[0].toFixed(1)+" "+c[1].toFixed(1)).join(" ");
+    const areaPath = linePath + ` L ${coords[coords.length-1][0].toFixed(1)} ${H} L 0 ${H} Z`;
+    const ns = "http://www.w3.org/2000/svg";
+    const defs = document.createElementNS(ns,"defs");
+    defs.innerHTML = `<linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#123a6b" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#123a6b" stop-opacity="0"/>
+    </linearGradient>`;
+    svg.appendChild(defs);
+    const area = document.createElementNS(ns,"path");
+    area.setAttribute("d",areaPath); area.setAttribute("fill","url(#areaGrad)");
+    svg.appendChild(area);
+    const line = document.createElementNS(ns,"path");
+    line.setAttribute("d",linePath); line.setAttribute("fill","none");
+    line.setAttribute("stroke","#123a6b"); line.setAttribute("stroke-width","2.5");
+    svg.appendChild(line);
+    try{
+      const len = line.getTotalLength();
+      line.style.strokeDasharray = len; line.style.strokeDashoffset = len; line.style.transition = "none";
+      requestAnimationFrame(() => { line.style.transition = "stroke-dashoffset 800ms ease-out"; line.style.strokeDashoffset = "0"; });
+    } catch(e){}
+    const dot = document.createElementNS(ns,"circle");
+    dot.setAttribute("cx",coords[coords.length-1][0]); dot.setAttribute("cy",coords[coords.length-1][1]);
+    dot.setAttribute("r","4.5"); dot.setAttribute("fill","#b8863b");
+    dot.innerHTML = '<animate attributeName="r" values="4.5;7;4.5" dur="2s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0.5;1" dur="2s" repeatCount="indefinite"/>';
+    svg.appendChild(dot);
+  }
+
+  function renderPanel(meta, points, official, catalog, route){
+    currentPoints = points; currentMeta = meta; currentCatalog = catalog;
+    const latest = points[points.length-1];
+    const m1 = monthsBack(points,1), m3 = monthsBack(points,3), m6 = monthsBack(points,6), m12 = monthsBack(points,12);
+
+    const officialPct = (latest.calc && latest.calc.pct) || {};
+    const oneM  = officialPct["1"]  != null ? parseFloat(officialPct["1"])  : (m1  ? pct(latest.value,m1.value)  : null);
+    const threeM= officialPct["3"]  != null ? parseFloat(officialPct["3"])  : (m3  ? pct(latest.value,m3.value)  : null);
+    const sixM  = officialPct["6"]  != null ? parseFloat(officialPct["6"])  : (m6  ? pct(latest.value,m6.value)  : null);
+    const oneY  = officialPct["12"] != null ? parseFloat(officialPct["12"]) : (m12 ? pct(latest.value,m12.value): null);
+    const usedOfficialNumbers = official && officialPct["1"] != null;
+    const sig = costSignal(oneM);
+
+    const trailing12 = points.slice(-12);
+    const t12vals = trailing12.map(p=>p.value);
+    const hi12 = trailing12.reduce((a,b)=>b.value>a.value?b:a, trailing12[0]);
+    const lo12 = trailing12.reduce((a,b)=>b.value<a.value?b:a, trailing12[0]);
+    const avg12 = t12vals.reduce((a,b)=>a+b,0)/t12vals.length;
+    const allTimeHi = points.reduce((a,b)=>b.value>a.value?b:a, points[0]);
+    const jan = points.slice().reverse().find(p => p.year===latest.year && p.month===1);
+    const ytd = jan ? pct(latest.value, jan.value) : null;
+    const moMChanges = [];
+    for (let i=Math.max(1,points.length-13); i<points.length; i++) moMChanges.push(pct(points[i].value, points[i-1].value));
+    const vol = stdev(moMChanges.filter(v=>v!=null));
+    const mom = momentumFlag(threeM, oneY);
+    const pctile = percentileRank(points, latest.value);
+
+    const seasonLabel = catalog && catalog.seasonality
+      ? (catalog.seasonality.toUpperCase().startsWith("S") ? "Seasonally Adjusted" : "Not Seasonally Adjusted") : null;
+    const unitsLine = catalog && catalog.basePeriod
+      ? `Units: Index, ${catalog.basePeriod}${seasonLabel ? " · " + seasonLabel : ""}`
+      : `Units: Index — base period varies by series, see FRED for exact value`;
+
+    const panel = el("mainPanel");
+    panel.innerHTML = `
+      <div class="head-row">
+        <div>
+          <p class="head-cat">${meta.category}</p>
+          <p class="head-name">${meta.name}</p>
+          <div class="head-id">${meta.id} · <a href="https://fred.stlouisfed.org/series/${meta.id}" target="_blank" rel="noopener noreferrer">View on FRED ↗</a></div>
+          <div class="head-id" style="opacity:.7;user-select:all;">https://fred.stlouisfed.org/series/${meta.id}</div>
+          <div class="head-id" style="margin-top:4px;">${unitsLine}</div>
+        </div>
+        <div class="head-latest">
+          <div class="latest-value">${latest.value.toFixed(2)}</div>
+          <div class="latest-asof">as of ${monthLabel(latest)}</div>
+          <div class="signal-line"><span class="signal-badge ${sig.cls}">${sig.label}</span></div>
+        </div>
+      </div>
+      <div class="metrics-row" id="metricsRow"></div>
+      <div class="calc-note">${usedOfficialNumbers
+        ? '<span class="source-tag official">BLS official calc</span> percent changes come directly from BLS, not estimated locally.'
+        : '<span class="source-tag local">locally computed</span> from index values — (new − old) / old, matched to the exact same months as a BLS CSV.'}
+      </div>
+      <div class="chart-block">
+        <div class="chart-head"><span>TRAILING 48 MONTHS</span><span id="chartRange">—</span></div>
+        <svg class="chart" id="trendChart" viewBox="0 0 800 180" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="diag" id="diagLine"></div>
+    `;
+
+    const mr = el("metricsRow");
+    mr.appendChild(metricBlock("1‑Month", oneM, m1, latest));
+    mr.appendChild(metricBlock("3‑Month", threeM, m3, latest));
+    mr.appendChild(metricBlock("6‑Month", sixM, m6, latest));
+    mr.appendChild(metricBlock("1‑Year",  oneY, m12, latest));
+
+    renderChart(points);
+
+    const sg = el("statsGrid");
+    const statBox = (label, value, sub) => `<div class="stat-box"><div class="label">${label}</div>
+      <div class="value">${value}</div>${sub?`<div class="sub">${sub}</div>`:""}</div>`;
+    sg.innerHTML =
+      statBox("12‑Mo High", hi12.value.toFixed(2), monthLabel(hi12)) +
+      statBox("12‑Mo Low", lo12.value.toFixed(2), monthLabel(lo12)) +
+      statBox("12‑Mo Average", avg12.toFixed(2), "mean of trailing 12 months") +
+      statBox("Year‑to‑Date", ytd!=null ? `${ytd>=0?"+":""}${ytd.toFixed(2)}%` : "—", jan?("Jan "+latest.year+" → "+monthLabel(latest)):"Jan not in range") +
+      statBox("Range High", allTimeHi.value.toFixed(2), monthLabel(allTimeHi)+" · "+points[0].year+"–"+latest.year) +
+      statBox("12‑Mo Volatility", vol!=null?vol.toFixed(2)+" pts":"—", "std. dev. of month‑over‑month % change") +
+      statBox("Momentum", `<span class="momentum-badge ${mom.cls}">${mom.label}</span>`, "3‑mo annualized vs. 1‑yr rate") +
+      statBox("48‑Mo Percentile", pctile.toFixed(0)+"th", "position of latest value in its own trailing range");
+
+    el("diagLine").innerHTML = `<b>${points.length}</b> monthly observations loaded (${points[0].year}–${latest.year}) · route: <b>${route||"cache"}</b>`;
+  }
+
+  async function loadSeries(meta, forceRefresh){
+    setStatus("pending","Fetching "+meta.id+"…"); hideBanner();
+    el("mainPanel").innerHTML = `<div class="empty-state">Loading ${meta.name}…</div>`;
+    const result = await fetchSeries(meta.id, forceRefresh);
+    if (result){
+      setStatus("live", result.official ? "Live · BLS official calc" : "Live · BLS API");
+      renderPanel(meta, result.points, result.official, result.catalog, result.route);
+      el("footerUpdated").textContent = "Live data — fetched " + new Date().toLocaleString();
+    } else {
+      setStatus("cached","Unreachable — no data shown");
+      showBanner("Couldn't reach the BLS API right now — tried a direct connection plus all 6 proxy routes, and every one failed or was rate-limited. Click Refresh to try again, or add your own free BLS key (⚙ API Key) so you're not depending on the shared proxy quota.");
+      el("mainPanel").innerHTML = `<div class="empty-state">No live data available for ${meta.name} right now. Try refreshing in a moment.</div>`;
+      el("footerUpdated").textContent = "Last attempt — " + new Date().toLocaleString();
+    }
+  }
+
+  function populateSelect(){
+    el("ppiSelect").innerHTML = SERIES.map((s,i) => `<option value="${i}">${s.category} — ${s.name}</option>`).join("");
+  }
+  el("ppiSelect").addEventListener("change", () => loadSeries(SERIES[parseInt(el("ppiSelect").value)]));
+  el("refreshBtn").addEventListener("click", () => loadSeries(SERIES[parseInt(el("ppiSelect").value)], true));
+
+  el("exportBtn").addEventListener("click", () => {
+    if (!currentPoints || !currentMeta){ showBanner("Nothing to export yet — select a series first.", true); return; }
+    const lines = [];
+    lines.push(`Series ID:,${currentMeta.id}`);
+    lines.push(`Series Title:,"${currentMeta.name}"`);
+    lines.push(`Category:,"${currentMeta.category}"`);
+    lines.push(`Source:,U.S. Bureau of Labor Statistics (BLS), Producer Price Index program`);
+    lines.push(`Units:,${currentCatalog && currentCatalog.basePeriod ? "Index, "+currentCatalog.basePeriod : "Index (see FRED for base period)"}`);
+    lines.push(`Range:,${currentPoints[0].year}-${String(currentPoints[0].month).padStart(2,"0")} to ${currentPoints[currentPoints.length-1].year}-${String(currentPoints[currentPoints.length-1].month).padStart(2,"0")}`);
+    lines.push(`Exported:,${new Date().toISOString()}`);
+    lines.push("");
+    lines.push("Year,Period,Period Name,Value");
+    currentPoints.forEach(p => lines.push(`${p.year},${p.period},${p.periodName},${p.value.toFixed(3)}`));
+    const blob = new Blob([lines.join(String.fromCharCode(13,10))], {type:"text/csv"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${currentMeta.id}_${currentPoints[0].year}-${currentPoints[currentPoints.length-1].year}.csv`;
+    a.click();
+  });
+
+  // ============== COMPARE ==============
+  const COMPARE_COLORS = ["#123a6b","#b8863b","#1f8a5f","#c0392b"];
+  let compareSelected = [];
+
+  function renderCompareChecks(){
+    const box = el("compareChecks");
+    box.innerHTML = SERIES.map((s,i) => `
+      <label class="compare-check" data-idx="${i}">
+        <input type="checkbox" data-idx="${i}"> ${s.category}
+      </label>`).join("");
+    box.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener("change", () => {
+        const idx = parseInt(cb.getAttribute("data-idx"));
+        if (cb.checked){
+          if (compareSelected.length >= 4){ cb.checked = false; return; }
+          compareSelected.push(idx);
+        } else {
+          compareSelected = compareSelected.filter(x => x !== idx);
+        }
+        box.querySelectorAll('input[type="checkbox"]').forEach(other => {
+          const label = other.closest(".compare-check");
+          if (!other.checked && compareSelected.length >= 4){ other.disabled = true; label.classList.add("disabled"); }
+          else { other.disabled = false; label.classList.remove("disabled"); }
+        });
+      });
+    });
+  }
+
+  el("compareBtn").addEventListener("click", async () => {
+    if (compareSelected.length < 2){
+      el("compareResults").innerHTML = `<div class="empty-state">Pick at least 2 series above to compare.</div>`;
+      return;
+    }
+    el("compareResults").innerHTML = `<div class="empty-state">Loading ${compareSelected.length} series…</div>`;
+    const chosen = compareSelected.map(i => SERIES[i]);
+    const results = await Promise.all(chosen.map(s => fetchSeries(s.id)));
+    const rows = chosen.map((s,i) => ({meta:s, data: results[i]})).filter(r => r.data && r.data.points.length >= 2);
+    if (!rows.length){
+      el("compareResults").innerHTML = `<div class="empty-state">Couldn't fetch data for any of the selected series right now — try again in a moment.</div>`;
+      return;
+    }
+    const minLen = Math.min(...rows.map(r => r.data.points.length));
+    const W=800,H=200,padY=18;
+    let minVal=Infinity, maxVal=-Infinity;
+    const seriesLines = rows.map(r => {
+      const pts = r.data.points.slice(-minLen);
+      const base = pts[0].value;
+      const rebased = pts.map(p => (p.value/base)*100);
+      rebased.forEach(v => { if(v<minVal) minVal=v; if(v>maxVal) maxVal=v; });
+      return {meta:r.meta, pts, rebased};
+    });
+    const span = (maxVal-minVal)||1;
+    const stepX = W/(minLen-1);
+    let svgInner = "";
+    seriesLines.forEach((s,i) => {
+      const coords = s.rebased.map((v,idx) => [idx*stepX, H-padY-((v-minVal)/span)*(H-padY*2)]);
+      const path = coords.map((c,idx)=>(idx===0?"M":"L")+c[0].toFixed(1)+" "+c[1].toFixed(1)).join(" ");
+      svgInner += `<path d="${path}" fill="none" stroke="${COMPARE_COLORS[i]}" stroke-width="2.5"/>`;
+    });
+    const legend = seriesLines.map((s,i) => `<div class="item"><span class="swatch" style="background:${COMPARE_COLORS[i]}"></span>${s.meta.category}</div>`).join("");
+    const tableRows = seriesLines.map((s,i) => {
+      const pts = s.pts, latest = pts[pts.length-1];
+      const m1=monthsBack(pts,1), m3=monthsBack(pts,3), m6=monthsBack(pts,6), m12=monthsBack(pts,12);
+      const c1=m1?pct(latest.value,m1.value):null, c3=m3?pct(latest.value,m3.value):null,
+            c6=m6?pct(latest.value,m6.value):null, c12=m12?pct(latest.value,m12.value):null;
+      const fmt = (v) => v==null ? "—" : `${v>=0?"+":""}${v.toFixed(2)}%`;
+      const cls = (v) => v==null ? "flat" : v>0.05 ? "up" : v<-0.05 ? "down" : "flat";
+      return `<tr>
+        <td><span class="swatch" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${COMPARE_COLORS[i]};margin-right:6px;"></span>${s.meta.category}</td>
+        <td>${latest.value.toFixed(2)}</td>
+        <td class="${cls(c1)}">${fmt(c1)}</td>
+        <td class="${cls(c3)}">${fmt(c3)}</td>
+        <td class="${cls(c6)}">${fmt(c6)}</td>
+        <td class="${cls(c12)}">${fmt(c12)}</td>
+      </tr>`;
+    }).join("");
+    el("compareResults").innerHTML = `
+      <div class="compare-legend">${legend}</div>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:200px;">${svgInner}</svg>
+      <table class="compare-table">
+        <thead><tr><th>Series</th><th>Latest</th><th>1‑Month</th><th>3‑Month</th><th>6‑Month</th><th>1‑Year</th></tr></thead>
+        <tbody>${tableRows}</tbody>
+      </table>
+      <div class="calc-note" style="text-align:left;margin-top:10px;">Rebased to 100 at the start of the shared ${minLen}-month window shown; percent changes computed locally (new − old) / old for consistency across all selected series.</div>
+    `;
+  });
+
+  // ============== ANALYSIS ==============
+  function pearsonCorr(a, b){
+    const n = Math.min(a.length, b.length);
+    if (n < 3) return null;
+    a = a.slice(-n); b = b.slice(-n);
+    const meanA = a.reduce((x,y)=>x+y,0)/n, meanB = b.reduce((x,y)=>x+y,0)/n;
+    let num=0, denA=0, denB=0;
+    for (let i=0;i<n;i++){
+      const da = a[i]-meanA, db = b[i]-meanB;
+      num += da*db; denA += da*da; denB += db*db;
+    }
+    const den = Math.sqrt(denA*denB);
+    return den ? num/den : null;
+  }
+  function momChanges(points, count){
+    const out = [];
+    const slice = points.slice(-(count+1));
+    for (let i=1;i<slice.length;i++) out.push(pct(slice[i].value, slice[i-1].value));
+    return out;
+  }
+  function percentileRank(points, latestVal){
+    const sorted = points.map(p=>p.value).slice().sort((a,b)=>a-b);
+    const below = sorted.filter(v => v <= latestVal).length;
+    return (below/sorted.length)*100;
+  }
+  function momentumFlag(threeM, oneY){
+    if (threeM == null || oneY == null) return {label:"—", cls:"momentum-steady"};
+    const threeAnnualized = (Math.pow(1+threeM/100, 4) - 1) * 100;
+    const diff = threeAnnualized - oneY;
+    if (diff > 1.5) return {label:"Accelerating", cls:"momentum-accel"};
+    if (diff < -1.5) return {label:"Decelerating", cls:"momentum-decel"};
+    return {label:"Steady", cls:"momentum-steady"};
+  }
+
+  async function loadAnalysis(){
+    el("momentumTableWrap").innerHTML = `<div class="empty-state">Loading momentum &amp; positioning…</div>`;
+    el("heatmapWrap").innerHTML = `<div class="empty-state">Loading heatmap…</div>`;
+    el("corrMatrixWrap").innerHTML = `<div class="empty-state">Loading correlation matrix…</div>`;
+
+    const results = await Promise.allSettled(SERIES.map(s => fetchSeries(s.id)));
+    const rows = SERIES.map((s,i) => ({meta:s, data: results[i].status==="fulfilled" ? results[i].value : null}))
+      .filter(r => r.data && r.data.points.length >= 13);
+
+    if (!rows.length){
+      const msg = `<div class="empty-state">Couldn't load enough data for analysis right now — try Refresh Analysis in a moment.</div>`;
+      el("momentumTableWrap").innerHTML = msg; el("heatmapWrap").innerHTML = ""; el("corrMatrixWrap").innerHTML = "";
+      return;
+    }
+
+    // --- Momentum & positioning table ---
+    const momRows = rows.map(r => {
+      const pts = r.data.points, latest = pts[pts.length-1];
+      const m3 = monthsBack(pts,3), m12 = monthsBack(pts,12);
+      const threeM = m3 ? pct(latest.value, m3.value) : null;
+      const oneY = m12 ? pct(latest.value, m12.value) : null;
+      const mom = momentumFlag(threeM, oneY);
+      const pctile = percentileRank(pts, latest.value);
+      return {cat:r.meta.category, latest:latest.value, threeM, oneY, mom, pctile};
+    });
+    el("momentumTableWrap").innerHTML = `
+      <table class="compare-table">
+        <thead><tr><th>Category</th><th>Latest</th><th>3‑Mo (ann.)</th><th>1‑Yr</th><th>Momentum</th><th>48‑Mo Percentile</th></tr></thead>
+        <tbody>${momRows.map(m => {
+          const threeAnn = m.threeM!=null ? (Math.pow(1+m.threeM/100,4)-1)*100 : null;
+          const fmt = v => v==null?"—":`${v>=0?"+":""}${v.toFixed(2)}%`;
+          return `<tr>
+            <td style="text-align:left;">${m.cat}</td>
+            <td>${m.latest.toFixed(2)}</td>
+            <td>${fmt(threeAnn)}</td>
+            <td>${fmt(m.oneY)}</td>
+            <td><span class="momentum-badge ${m.mom.cls}">${m.mom.label}</span></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;">
+                <span>${m.pctile.toFixed(0)}th</span>
+                <div class="percentile-bar" style="width:70px;">
+                  <div class="percentile-fill" style="width:${m.pctile}%;"></div>
+                </div>
+              </div>
+            </td>
+          </tr>`;
+        }).join("")}</tbody>
+      </table>
+      <div class="calc-note" style="text-align:left;margin-top:10px;">3‑Mo (ann.) annualizes the trailing 3‑month move ((1+3mo%)⁴−1) so it's on the same footing as the 1‑Yr figure — comparing the two is what flags acceleration or deceleration. Percentile is where the latest value sits within its own trailing 48‑month range (100th = highest in that window).</div>
+    `;
+
+    // --- MoM heatmap: last 12 months x all categories ---
+    const heatRows = rows.map(r => {
+      const pts = r.data.points;
+      const last13 = pts.slice(-13);
+      const changes = [];
+      for (let i=1;i<last13.length;i++) changes.push({label:monthLabel(last13[i]), val:pct(last13[i].value,last13[i-1].value)});
+      return {cat:r.meta.category, changes};
+    });
+    const monthHeaders = heatRows[0].changes.map(c=>c.label);
+    function heatColor(v){
+      if (v==null) return "#f4f6f9";
+      const clamped = Math.max(-4, Math.min(4, v));
+      if (clamped >= 0){
+        const t = clamped/4;
+        return `rgba(192,57,43,${0.12+t*0.68})`;
+      } else {
+        const t = (-clamped)/4;
+        return `rgba(31,138,95,${0.12+t*0.68})`;
+      }
+    }
+    el("heatmapWrap").innerHTML = `<table class="heatmap">
+      <thead><tr><th style="background:var(--card);">Category</th>${monthHeaders.map(h=>`<th>${h}</th>`).join("")}</tr></thead>
+      <tbody>${heatRows.map(r => `<tr>
+        <td class="rowhead">${r.cat}</td>
+        ${r.changes.map(c => `<td style="background:${heatColor(c.val)};color:${c.val!=null && Math.abs(c.val)>2.2 ? '#fff':'#1b2430'};">${c.val!=null?(c.val>=0?"+":"")+c.val.toFixed(1):"—"}</td>`).join("")}
+      </tr>`).join("")}</tbody>
+    </table>`;
+
+    // --- Correlation matrix ---
+    const corrSeries = rows.map(r => ({cat:r.meta.category, changes: momChanges(r.data.points, 12)}));
+    function corrColor(v){
+      if (v==null) return "#f4f6f9";
+      const t = Math.abs(v);
+      return v >= 0 ? `rgba(11,37,69,${0.08+t*0.55})` : `rgba(184,134,59,${0.08+t*0.55})`;
+    }
+    el("corrMatrixWrap").innerHTML = `<table class="corrmatrix">
+      <thead><tr><th></th>${corrSeries.map(s=>`<th>${s.cat.split(" ")[0]}</th>`).join("")}</tr></thead>
+      <tbody>${corrSeries.map(rowS => `<tr>
+        <th style="text-align:left;">${rowS.cat}</th>
+        ${corrSeries.map(colS => {
+          const v = rowS===colS ? 1 : pearsonCorr(rowS.changes, colS.changes);
+          const label = v==null ? "—" : v.toFixed(2);
+          return `<td style="background:${corrColor(v)};color:${v!=null && Math.abs(v)>0.55?'#fff':'#1b2430'};">${label}</td>`;
+        }).join("")}
+      </tr>`).join("")}</tbody>
+    </table>`;
+  }
+  el("refreshAnalysisBtn").addEventListener("click", loadAnalysis);
+
+  // ============== BASKET BUILDER ==============
+  function renderBasketRows(){
+    if (el("basketRows").dataset.built) return;
+    el("basketRows").dataset.built = "1";
+    const evenWeight = Math.round(100/SERIES.length);
+    el("basketRows").innerHTML = SERIES.map((s,i) => `
+      <div class="basket-row">
+        <label><input type="checkbox" class="basket-cb" data-idx="${i}"> ${s.category}</label>
+        <input type="number" class="basket-weight" data-idx="${i}" min="0" max="100" value="${evenWeight}"> %
+      </div>`).join("");
+    el("basketRows").querySelectorAll("input").forEach(inp => inp.addEventListener("input", updateBasketTotal));
+    updateBasketTotal();
+  }
+  function updateBasketTotal(){
+    let total = 0;
+    el("basketRows").querySelectorAll(".basket-cb:checked").forEach(cb => {
+      const idx = cb.getAttribute("data-idx");
+      total += parseFloat(el("basketRows").querySelector(`.basket-weight[data-idx="${idx}"]`).value) || 0;
+    });
+    el("basketTotal").textContent = `Selected weight total: ${total.toFixed(0)}% (will be normalized to 100% automatically)`;
+  }
+
+  async function computeBasket(){
+    const chosen = [];
+    el("basketRows").querySelectorAll(".basket-cb:checked").forEach(cb => {
+      const idx = parseInt(cb.getAttribute("data-idx"));
+      const w = parseFloat(el("basketRows").querySelector(`.basket-weight[data-idx="${idx}"]`).value) || 0;
+      if (w > 0) chosen.push({meta:SERIES[idx], weight:w});
+    });
+    if (chosen.length < 2){
+      el("basketResults").innerHTML = `<div class="empty-state">Select at least 2 categories with a weight above 0.</div>`;
+      return;
+    }
+    el("basketResults").innerHTML = `<div class="empty-state">Computing blended index for ${chosen.length} categories…</div>`;
+    const totalW = chosen.reduce((a,c)=>a+c.weight,0);
+    const results = await Promise.all(chosen.map(c => fetchSeries(c.meta.id)));
+    const rows = chosen.map((c,i) => ({meta:c.meta, weight:c.weight/totalW, data:results[i]})).filter(r => r.data && r.data.points.length>=2);
+    if (rows.length < 2){
+      el("basketResults").innerHTML = `<div class="empty-state">Couldn't fetch enough of the selected series right now — try again in a moment.</div>`;
+      return;
+    }
+    const minLen = Math.min(...rows.map(r => r.data.points.length));
+    const blended = [];
+    for (let i=0;i<minLen;i++){
+      let v = 0, wsum = 0;
+      rows.forEach(r => {
+        const pts = r.data.points.slice(-minLen);
+        const base = pts[0].value;
+        v += (pts[i].value/base*100) * r.weight;
+        wsum += r.weight;
+      });
+      blended.push({idx:i, value: v/wsum, ref: rows[0].data.points.slice(-minLen)[i]});
+    }
+    const latest = blended[blended.length-1];
+    const m1 = blended.length>1?blended[blended.length-2]:null;
+    const m3 = blended.length>3?blended[blended.length-4]:null;
+    const m6 = blended.length>6?blended[blended.length-7]:null;
+    const m12 = blended.length>12?blended[blended.length-13]:null;
+    const fmt = (from) => from ? `${((latest.value-from.value)/from.value*100)>=0?"+":""}${((latest.value-from.value)/from.value*100).toFixed(2)}%` : "—";
+
+    const W=800,H=180,padY=18;
+    const vals = blended.map(b=>b.value);
+    const lo=Math.min(...vals), hi=Math.max(...vals), span=(hi-lo)||1;
+    const stepX = W/(blended.length-1);
+    const coords = blended.map((b,i)=>[i*stepX, H-padY-((b.value-lo)/span)*(H-padY*2)]);
+    const path = coords.map((c,i)=>(i===0?"M":"L")+c[0].toFixed(1)+" "+c[1].toFixed(1)).join(" ");
+
+    el("basketResults").innerHTML = `
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:14px;">
+        <div><div class="kpi-label">Blended Index (rebased 100)</div><div class="latest-value" style="font-size:28px;">${latest.value.toFixed(2)}</div></div>
+        <div><div class="kpi-label">1‑Month</div><div class="metric-value ${m1 && latest.value>=m1.value?'up':'down'}">${fmt(m1)}</div></div>
+        <div><div class="kpi-label">3‑Month</div><div class="metric-value ${m3 && latest.value>=m3.value?'up':'down'}">${fmt(m3)}</div></div>
+        <div><div class="kpi-label">6‑Month</div><div class="metric-value ${m6 && latest.value>=m6.value?'up':'down'}">${fmt(m6)}</div></div>
+        <div><div class="kpi-label">1‑Year</div><div class="metric-value ${m12 && latest.value>=m12.value?'up':'down'}">${fmt(m12)}</div></div>
+      </div>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:180px;">
+        <path d="${path}" fill="none" stroke="#123a6b" stroke-width="2.5"/>
+      </svg>
+      <div class="calc-note" style="text-align:left;margin-top:10px;">Weights: ${rows.map(r=>`${r.meta.category} (${(r.weight*100).toFixed(0)}%)`).join(", ")}. Each component is rebased to 100 at the start of the shared window before weighting, so components with different base periods and index levels combine fairly.</div>
+    `;
+  }
+  el("computeBasketBtn").addEventListener("click", computeBasket);
+
+  el("saveBasketBtn").addEventListener("click", async () => {
+    const name = el("basketNameInput").value.trim();
+    if (!name){ showBanner("Give the basket a name before saving.", true); return; }
+    const weights = {};
+    el("basketRows").querySelectorAll(".basket-cb:checked").forEach(cb => {
+      const idx = cb.getAttribute("data-idx");
+      weights[SERIES[idx].id] = parseFloat(el("basketRows").querySelector(`.basket-weight[data-idx="${idx}"]`).value) || 0;
+    });
+    try{
+      await window.storage.set("basket:"+name.replace(/\s+/g,"_"), JSON.stringify({name, weights}), true);
+      showBanner(`Saved basket "${name}" — visible to your whole team.`, true);
+      loadSavedBaskets();
+    } catch(e){ showBanner("Couldn't save the basket right now.", false); }
+  });
+
+  async function loadSavedBaskets(){
+    try{
+      const res = await window.storage.list("basket:", true);
+      if (!res || !res.keys || !res.keys.length){ el("savedBasketsWrap").innerHTML = ""; return; }
+      const entries = await Promise.all(res.keys.map(k => window.storage.get(k, true).catch(()=>null)));
+      const baskets = entries.filter(Boolean).map(e => JSON.parse(e.value));
+      if (!baskets.length){ el("savedBasketsWrap").innerHTML = ""; return; }
+      el("savedBasketsWrap").innerHTML = `<div style="font-size:11px;color:var(--muted);margin-bottom:6px;">Saved baskets:</div>` +
+        baskets.map(b => `<button class="btn-outline" data-basket="${b.name}" style="margin:0 6px 6px 0;">${b.name}</button>`).join("");
+      el("savedBasketsWrap").querySelectorAll("button[data-basket]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const basket = baskets.find(b => b.name === btn.getAttribute("data-basket"));
+          if (!basket) return;
+          el("basketRows").querySelectorAll(".basket-cb").forEach(cb => {
+            const idx = cb.getAttribute("data-idx");
+            const id = SERIES[idx].id;
+            const w = basket.weights[id];
+            cb.checked = w != null && w > 0;
+            if (w != null) el("basketRows").querySelector(`.basket-weight[data-idx="${idx}"]`).value = w;
+          });
+          updateBasketTotal();
+          computeBasket();
+        });
+      });
+    } catch(e){ el("savedBasketsWrap").innerHTML = ""; }
+  }
+
+  // ============== KEY, LIVE TOGGLE ==============
+  el("keyToggleBtn").addEventListener("click", () => el("keyForm").classList.toggle("show"));
+  el("saveKeyBtn").addEventListener("click", async () => {
+    const key = el("blsKeyInput").value.trim();
+    blsKey = key;
+    try{ await window.storage.set("bls-registration-key", key, false); } catch(e){}
+    showBanner(key ? "Key saved — future requests will use it." : "Key cleared.", true);
+    el("keyForm").classList.remove("show");
+  });
+  async function loadStoredKey(){
+    try{
+      const res = await window.storage.get("bls-registration-key", false);
+      if (res && res.value){ blsKey = res.value; el("blsKeyInput").value = res.value; }
+    } catch(e){}
+  }
+
+  let liveInterval = null;
+  el("liveToggleBtn").addEventListener("click", () => {
+    const btn = el("liveToggleBtn");
+    if (liveInterval){
+      clearInterval(liveInterval); liveInterval = null;
+      btn.textContent = "▶ Live: Off";
+    } else {
+      btn.textContent = "⏸ Live: On (2m)";
+      liveInterval = setInterval(() => {
+        const activeTab = document.querySelector(".tab.active").getAttribute("data-tab");
+        if (activeTab === "overview") loadOverview(true);
+        else if (activeTab === "detail") loadSeries(SERIES[parseInt(el("ppiSelect").value)], true);
+      }, 120000); // PPI data is monthly — this mainly catches revisions, not new releases every 2 minutes
+    }
+  });
+
+  // ============== INIT ==============
+  (async function init(){
+    await loadStoredKey();
+    populateSelect();
+    renderCompareChecks();
+    el("ppiSelect").value = 0;
+    await loadOverview(false);
+  })();
+})();
+</script>
+</body>
+</html>
